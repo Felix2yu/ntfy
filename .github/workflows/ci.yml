@@ -23,7 +23,7 @@ jobs:
   test:
     # pin 不可变 release tag（契约允许 @v1 或 @vX.Y.Z）：移动 tag @v1 在 Actions 侧解析滞后，
     # 仍指向不含 web-lint-command 的旧提交，会让整个 workflow 直接 startup_failure。
-    uses: Felix2yu/.github/.github/workflows/reusable-test.yml@v1.4.0
+    uses: Felix2yu/.github/.github/workflows/reusable-test.yml@v1.4.1
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     with:
@@ -38,10 +38,13 @@ jobs:
       # 只有构建侧被验证过是不够的 —— typescript-eslint 对 TS 7 是加载期硬失败。
       web-lint-command: pnpm run lint
       # server/embed 依赖两个 npm 之外的前置产物：mkdocs 文档站
+      # venv 可执行文件位置跨平台不同（Unix bin/ vs Windows Scripts/），
+      # 统一走 venv 内 python -m，否则 release 的 Windows 矩阵必挂
       docs-command: |
         "$PYTHON" -m venv .venv-docs
-        .venv-docs/bin/pip install --disable-pip-version-check -q -r requirements.txt
-        .venv-docs/bin/mkdocs build
+        if [ -f .venv-docs/bin/python ]; then VPY=.venv-docs/bin/python; else VPY=.venv-docs/Scripts/python.exe; fi
+        "$VPY" -m pip install --disable-pip-version-check -q -r requirements.txt
+        "$VPY" -m mkdocs build
       docs-cache-path: ~/.cache/pip
       # 前端产物落到 server/site：server/server.go 用 //go:embed site
       frontend-stage-command: |
@@ -55,7 +58,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: Felix2yu/.github/.github/workflows/reusable-image.yml@v1.4.0
+    uses: Felix2yu/.github/.github/workflows/reusable-image.yml@v1.4.1
     with:
       go-dir: .
       binary-name: ntfy
@@ -70,8 +73,9 @@ jobs:
       web-dir: web
       docs-command: |
         "$PYTHON" -m venv .venv-docs
-        .venv-docs/bin/pip install --disable-pip-version-check -q -r requirements.txt
-        .venv-docs/bin/mkdocs build
+        if [ -f .venv-docs/bin/python ]; then VPY=.venv-docs/bin/python; else VPY=.venv-docs/Scripts/python.exe; fi
+        "$VPY" -m pip install --disable-pip-version-check -q -r requirements.txt
+        "$VPY" -m mkdocs build
       docs-cache-path: ~/.cache/pip
       frontend-stage-command: |
         mv web/build/index.html web/build/app.html
@@ -83,7 +87,7 @@ jobs:
     if: github.event_name == 'release'
     permissions:
       contents: write
-    uses: Felix2yu/.github/.github/workflows/reusable-release.yml@v1.4.0
+    uses: Felix2yu/.github/.github/workflows/reusable-release.yml@v1.4.1
     with:
       go-dir: .
       binary-name: ntfy
@@ -96,8 +100,9 @@ jobs:
       web-dir: web
       docs-command: |
         "$PYTHON" -m venv .venv-docs
-        .venv-docs/bin/pip install --disable-pip-version-check -q -r requirements.txt
-        .venv-docs/bin/mkdocs build
+        if [ -f .venv-docs/bin/python ]; then VPY=.venv-docs/bin/python; else VPY=.venv-docs/Scripts/python.exe; fi
+        "$VPY" -m pip install --disable-pip-version-check -q -r requirements.txt
+        "$VPY" -m mkdocs build
       docs-cache-path: ~/.cache/pip
       frontend-stage-command: |
         mv web/build/index.html web/build/app.html
